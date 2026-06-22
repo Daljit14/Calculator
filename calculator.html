@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scientific Calculator</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(45deg, #2c3e50, #3498db);
+            font-family: Arial, sans-serif;
+        }
+        .calculator {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
+            width: 320px;
+        }
+        #display {
+            width: 100%;
+            height: 60px;
+            margin-bottom: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            border-radius: 10px;
+            font-size: 24px;
+            text-align: right;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+        button {
+            padding: 15px;
+            font-size: 18px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .operator {
+            background: rgba(52, 152, 219, 0.3);
+        }
+        .equals {
+            background: rgba(46, 204, 113, 0.3);
+        }
+        .clear {
+            background: rgba(231, 76, 60, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="calculator">
+        <input type="text" id="display" readonly>
+        <div class="buttons">
+            <button class="clear" onclick="clearDisplay()">C</button>
+            <button class="operator" onclick="appendToDisplay('(')">(</button>
+            <button class="operator" onclick="appendToDisplay(')')">) </button>
+            <button class="operator" onclick="appendToDisplay('/')">÷</button>
+            
+            <button onclick="appendToDisplay('7')">7</button>
+            <button onclick="appendToDisplay('8')">8</button>
+            <button onclick="appendToDisplay('9')">9</button>
+            <button class="operator" onclick="appendToDisplay('*')">×</button>
+            
+            <button onclick="appendToDisplay('4')">4</button>
+            <button onclick="appendToDisplay('5')">5</button>
+            <button onclick="appendToDisplay('6')">6</button>
+            <button class="operator" onclick="appendToDisplay('-')">-</button>
+            
+            <button onclick="appendToDisplay('1')">1</button>
+            <button onclick="appendToDisplay('2')">2</button>
+            <button onclick="appendToDisplay('3')">3</button>
+            <button class="operator" onclick="appendToDisplay('+')">+</button>
+            
+            <button onclick="appendToDisplay('0')">0</button>
+            <button onclick="appendToDisplay('.')">.</button>
+            <button class="operator" onclick="appendToDisplay('Math.sqrt(')">√</button>
+            <button class="equals" onclick="calculate()">=</button>
+            
+            <button class="operator" onclick="appendToDisplay('Math.sin(')">sin</button>
+            <button class="operator" onclick="appendToDisplay('Math.cos(')">cos</button>
+            <button class="operator" onclick="appendToDisplay('Math.tan(')">tan</button>
+            <button class="operator" onclick="appendToDisplay('Math.PI')">π</button>
+            
+            <button class="operator" onclick="appendToDisplay('Math.pow(')">x^n</button>
+            <button class="operator" onclick="appendToDisplay('Math.log(')">ln</button>
+            <button class="operator" onclick="appendToDisplay('Math.log10(')">log</button>
+            <button class="operator" onclick="appendToDisplay('Math.E')">e</button>
+        </div>
+    </div>
+    <script>
+        let lastResult = false;
+
+        const ALLOWED_TOKENS = /^[0-9+\-*/().,\s]+$|Math\.(sin|cos|tan|sqrt|pow|log10|log|PI|E)\b/;
+
+        function appendToDisplay(value) {
+            const display = document.getElementById('display');
+            if (lastResult) {
+                display.value = '';
+                lastResult = false;
+            }
+            display.value += value;
+        }
+
+        function clearDisplay() {
+            document.getElementById('display').value = '';
+            lastResult = false;
+        }
+
+        // --- Safe math expression parser (replaces eval) ---
+
+        function tokenize(expr) {
+            var tokens = [];
+            var i = 0;
+            var funcs = ['Math.sqrt', 'Math.sin', 'Math.cos', 'Math.tan', 'Math.pow', 'Math.log10', 'Math.log'];
+            var consts = ['Math.PI', 'Math.E'];
+
+            while (i < expr.length) {
+                if (expr[i] === ' ') { i++; continue; }
+
+                var matched = false;
+                for (var f = 0; f < funcs.length; f++) {
+                    if (expr.indexOf(funcs[f], i) === i) {
+                        tokens.push({ type: 'func', value: funcs[f] });
+                        i += funcs[f].length;
+                        matched = true;
+                        break;
+                    }
+                }
+                if (matched) continue;
+
+                for (var c = 0; c < consts.length; c++) {
+                    if (expr.indexOf(consts[c], i) === i) {
+                        tokens.push({ type: 'const', value: consts[c] });
+                        i += consts[c].length;
+                        matched = true;
+                        break;
+                    }
+                }
+                if (matched) continue;
+
+                if (/[0-9.]/.test(expr[i])) {
+                    var num = '';
+                    while (i < expr.length && /[0-9.]/.test(expr[i])) {
+                        num += expr[i++];
+                    }
+                    if (isNaN(Number(num))) throw new Error('Invalid number');
+                    tokens.push({ type: 'number', value: num });
+                    continue;
+                }
+
+                if ('+-*/(),'.indexOf(expr[i]) !== -1) {
+                    tokens.push({ type: 'op', value: expr[i++] });
+                    continue;
+                }
+
+                throw new Error('Invalid character');
+            }
+            return tokens;
+        }
+
+        function safeEvaluate(expr) {
+            var tokens = tokenize(expr);
+            var pos = 0;
+
+            function peek() { return pos < tokens.length ? tokens[pos] : null; }
+            function consume() { return tokens[pos++]; }
+
+            function parseExpression() {
+                var left = parseTerm();
+                while (peek() && peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
+                    var op = consume().value;
+                    var right = parseTerm();
+                    left = op === '+' ? left + right : left - right;
+                }
+                return left;
+            }
+
+            function parseTerm() {
+                var left = parseUnary();
+                while (peek() && peek().type === 'op' && (peek().value === '*' || peek().value === '/')) {
+                    var op = consume().value;
+                    var right = parseUnary();
+                    left = op === '*' ? left * right : left / right;
+                }
+                return left;
+            }
+
+            function parseUnary() {
+                if (peek() && peek().type === 'op' && peek().value === '-') {
+                    consume();
+                    return -parsePrimary();
+                }
+                if (peek() && peek().type === 'op' && peek().value === '+') {
+                    consume();
+                }
+                return parsePrimary();
+            }
+
+            function parsePrimary() {
+                var token = peek();
+                if (!token) throw new Error('Unexpected end of expression');
+
+                if (token.type === 'number') {
+                    consume();
+                    return parseFloat(token.value);
+                }
+
+                if (token.type === 'const') {
+                    var name = consume().value;
+                    if (name === 'Math.PI') return Math.PI;
+                    if (name === 'Math.E') return Math.E;
+                    throw new Error('Unknown constant');
+                }
+
+                if (token.type === 'func') {
+                    var funcName = consume().value;
+                    if (!peek() || peek().value !== '(') throw new Error('Expected (');
+                    consume();
+                    var args = [parseExpression()];
+                    while (peek() && peek().value === ',') {
+                        consume();
+                        args.push(parseExpression());
+                    }
+                    if (!peek() || peek().value !== ')') throw new Error('Expected )');
+                    consume();
+                    return applyFunc(funcName, args);
+                }
+
+                if (token.value === '(') {
+                    consume();
+                    var result = parseExpression();
+                    if (!peek() || peek().value !== ')') throw new Error('Expected )');
+                    consume();
+                    return result;
+                }
+
+                throw new Error('Unexpected token');
+            }
+
+            function applyFunc(name, args) {
+                switch (name) {
+                    case 'Math.sin':   return Math.sin(args[0]);
+                    case 'Math.cos':   return Math.cos(args[0]);
+                    case 'Math.tan':   return Math.tan(args[0]);
+                    case 'Math.sqrt':  return Math.sqrt(args[0]);
+                    case 'Math.log':   return Math.log(args[0]);
+                    case 'Math.log10': return Math.log10(args[0]);
+                    case 'Math.pow':   return Math.pow(args[0], args[1]);
+                    default: throw new Error('Unknown function');
+                }
+            }
+
+            var result = parseExpression();
+            if (pos < tokens.length) throw new Error('Unexpected token after expression');
+            return result;
+        }
+
+        function calculate() {
+            try {
+                var display = document.getElementById('display');
+                var result = safeEvaluate(display.value);
+                if (!isFinite(result)) {
+                    display.value = 'Error';
+                } else {
+                    display.value = Number.isInteger(result) ? result : result.toFixed(8);
+                }
+                lastResult = true;
+            } catch (error) {
+                document.getElementById('display').value = 'Error';
+                lastResult = true;
+            }
+        }
+
+        // Keyboard support (only allow safe characters)
+        document.addEventListener('keydown', function(event) {
+            var key = event.key;
+            if (/^[0-9]$/.test(key) || key === '.' || key === '+' || key === '-' || key === '*' || key === '/' || key === '(' || key === ')' || key === ',') {
+                appendToDisplay(key);
+            } else if (key === 'Enter') {
+                calculate();
+            } else if (key === 'Escape') {
+                clearDisplay();
+            } else if (key === 'Backspace') {
+                var display = document.getElementById('display');
+                display.value = display.value.slice(0, -1);
+                lastResult = false;
+            }
+        });
+    </script>
+</body>
+</html>
